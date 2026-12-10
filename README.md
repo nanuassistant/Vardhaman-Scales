@@ -3,8 +3,8 @@
 > Documentation-first blueprint for an internal platform that runs the company's
 > customer, sales, service, inventory, purchasing, returns and dispatch operations.
 
-**Status:** Phase 0 — Discovery and architecture planning.  
-**Application code:** Not started. This repository currently contains documentation only.  
+**Status:** Phase 1 — interactive prototype in [`web/`](web/).  
+**Application code:** React + TypeScript + Vite prototype running on local demo data. No live backend is connected.  
 **Authoritative source:** The documents in [`docs/`](docs/) plus the working rules in [`AGENTS.md`](AGENTS.md).
 
 Vardhaman Scales is an established product sales and service business with roughly
@@ -88,6 +88,13 @@ Supporting references:
 Vardhaman-Scales/
 ├── AGENTS.md                 # Rules and context for AI-assisted development
 ├── README.md                 # This file
+├── web/                      # Interactive prototype (React + TypeScript + Vite)
+│   ├── README.md             # Prototype setup, features and honest-demo limits
+│   └── src/
+│       ├── pages/            # Dashboard, sales, service, stock, dispatch, portal
+│       ├── components/       # App shell, navigation, command palette, UI kit
+│       ├── store/            # Demo state, commands, persistence, audit
+│       └── data/             # Sample records
 └── docs/
     ├── README.md             # Documentation index and reading paths
     ├── GLOSSARY.md           # Canonical terminology
@@ -119,9 +126,29 @@ integrated working copy.
 
 ---
 
-## Getting started (documentation phase)
+## Getting started
 
-There is no application to build, install or run yet.
+### Interactive prototype
+
+Requirements: Node.js 20+ and npm.
+
+```bash
+cd web
+npm install
+npm run dev
+```
+
+The prototype opens with realistic demo data stored in your browser under
+`vardhaman-os-v1`. Read [`web/README.md`](web/README.md) for the implemented surfaces,
+design rules and the explicit limits of the demo (no backend, printing, payments or
+messaging connected).
+
+```bash
+npm run build     # type-check and production build
+npm run preview   # serve the production build
+```
+
+### Documentation
 
 1. Clone the repository:
    ```bash
@@ -129,12 +156,12 @@ There is no application to build, install or run yet.
    cd Vardhaman-Scales
    ```
 2. Read [AGENTS.md](AGENTS.md), then the [documentation index](docs/README.md).
-3. Review [OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md) before proposing implementation work.
+3. Review [OPEN-QUESTIONS.md](docs/OPEN-QUESTIONS.md) before proposing production work.
 4. Use any Markdown viewer that renders Mermaid diagrams (GitHub, VS Code with a
    Mermaid extension, or an IDE preview).
 
-When Phase 1 begins, this section will be replaced with real setup, environment,
-database migration and test commands. Do not invent commands before the stack is chosen.
+The prototype is a design and workflow baseline. It does not replace the business
+decisions that are still open in the documentation.
 
 ---
 
