@@ -656,6 +656,15 @@ a {
   gap: 14px;
 }
 
+.grid > *,
+.grid-2 > *,
+.grid-3 > *,
+.grid-4 > *,
+.grid-dash > *,
+.scan-grid > * {
+  min-width: 0;
+}
+
 .grid-2 {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
@@ -943,7 +952,9 @@ tbody tr:hover {
 .tabs {
   display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 2px;
+  max-width: 100%;
   background: var(--surface-2);
   border: 1px solid var(--line);
   padding: 3px;
@@ -1712,13 +1723,21 @@ tbody tr:hover {
 
 .scan-input-row {
   display: flex;
+  align-items: center;
+  flex-wrap: wrap;
   gap: 8px;
   position: relative;
   z-index: 1;
 }
 
+.scan-input-row .btn {
+  flex: 0 0 auto;
+}
+
 .scan-input {
   flex: 1;
+  min-width: 0;
+  width: 100%;
   height: 44px;
   border-radius: 10px;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -2052,19 +2071,32 @@ tbody tr:hover {
 }
 
 @media (max-width: 720px) {
+  .topbar { gap: 8px; padding: 0 12px; }
+  .topbar-left { flex: 1; min-width: 0; }
+  .crumb { flex: 1; }
+  .topbar-actions { gap: 5px; }
+  .hide-sm { display: none !important; }
   .page-head { flex-direction: column; gap: 12px; }
   .page-actions { justify-content: flex-start; width: 100%; }
   .page-title { font-size: 22px; }
-  .grid-2, .grid-3, .grid-4 { grid-template-columns: 1fr; }
+  .grid-2 { grid-template-columns: 1fr; }
+  .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .form-grid { grid-template-columns: 1fr; }
   .metric-value { font-size: 24px; }
   .kanban { grid-template-columns: repeat(6, 240px); }
-  .ai-panel { width: 100vw; }
-  .drawer { width: 100vw; }
-  .modal { width: 96vw; }
+  .ai-panel { width: 100%; }
+  .drawer { width: 100%; max-width: 100%; }
+  .modal { width: calc(100% - 24px); max-width: 520px; }
   .toasts { right: 12px; left: 12px; bottom: 12px; width: auto; }
   .login-panel { padding: 22px; }
   .label-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+}
+
+@media (max-width: 480px) {
+  .scan-input-row .btn {
+    width: 100%;
+    justify-content: center;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -2375,7 +2407,7 @@ tbody tr:hover {
   font-weight: 650;
 }
 
-@media (max-width: 1280px) {
+@media (min-width: 961px) and (max-width: 1280px) {
   .search-trigger {
     min-width: 154px;
   }

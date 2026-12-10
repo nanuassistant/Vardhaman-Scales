@@ -126,16 +126,16 @@ export default function Topbar({
           )}
         </div>
 
-        <button className="icon-btn" title="Scan to sell" aria-label="Scan to sell" onClick={() => navigate('/app/scan')}>
+        <button className="icon-btn hide-sm" title="Scan to sell" aria-label="Scan to sell" onClick={() => navigate('/app/scan')}>
           <ScanLine size={17} />
         </button>
 
-        <button className="icon-btn" title="Toggle theme" aria-label="Toggle theme" onClick={store.toggleTheme}>
+        <button className="icon-btn hide-sm" title="Toggle theme" aria-label="Toggle theme" onClick={store.toggleTheme}>
           {store.theme === 'light' ? <Moon size={17} /> : <Sun size={17} />}
         </button>
 
         <button
-          className={`icon-btn ${aiOpen ? 'active' : ''}`}
+          className={`icon-btn hide-sm ${aiOpen ? 'active' : ''}`}
           title="AI assistant"
           aria-label="AI assistant"
           onClick={onToggleAI}
