@@ -1,18 +1,29 @@
 # Motion and Animation System
 
-Use motion only to clarify state, hierarchy, causality or feedback. Fast, interruptible, accessible; do not animate everything.
+**Status:** Baseline principles · **Applies to:** all animated UI
+
+Use motion only to clarify **state, hierarchy, causality or feedback**. Motion must be
+fast, interruptible and accessible. Do not animate everything.
+
+Related: [UX and UI Design System](13-UX-UI-DESIGN-SYSTEM.md) ·
+[Testing](16-TESTING-ACCEPTANCE-CRITERIA.md)
+
+---
+
+## Principles
 
 1. **Rolling numbers:** selected dashboard KPIs only; respect reduced motion.
 2. **Staggering:** subtle related card/list entrances; short delays.
 3. **Exaggeration:** rare meaningful success/critical state, not routine actions.
 4. **Shared element:** job/order list to detail when it improves continuity.
-5. **Origin awareness:** menus/dialogs originate from triggering control when practical.
+5. **Origin awareness:** menus/dialogs originate from the triggering control when practical.
 6. **Morph:** controls expand/collapse while preserving meaning.
 7. **Scroll snap:** limited mobile stage summaries; never trap reading/forms.
 8. **Squash and stretch:** very subtle tactile feedback; never distort text.
 9. **Rubber banding:** prefer native platform behavior.
 10. **Labor illusion:** honest work feedback; never fabricate progress.
-11. **Doherty threshold:** immediate acknowledgement; target visible response within ~400 ms, progress for longer work.
+11. **Doherty threshold:** immediate acknowledgement; target visible response within
+    ~400 ms, with progress for longer work.
 12. **Anticipation:** preview consequential actions and affected records.
 13. **Skeleton screens:** layout-matched and only for real loading.
 14. **Fitts's law:** frequent actions and mobile targets comfortably large/reachable.
@@ -20,9 +31,41 @@ Use motion only to clarify state, hierarchy, causality or feedback. Fast, interr
 16. **Change blindness:** mark important automated changes with timestamp/source.
 17. **Interruptible motion:** navigation/cancel must not wait for animation.
 18. **Peak-end rule:** clear reassuring completion moments; no manipulative celebration.
-19. **Nineteenth item:** user wrote "filing"; meaning not confirmed. Do not assume filling animation, feeling/emotional design or another term.
+19. **Nineteenth item:** the source says **"filing"**; meaning is not confirmed. Do not
+    assume a filling animation, feeling/emotional design or another term.
+
+> **OPEN QUESTION (Q25):** The nineteenth principle is ambiguous. Do not implement it
+> until the owner clarifies the intended concept.
 
 ## Tiers
-Tier 0 no motion for dense/sensitive data and reduced-motion; Tier 1 micro-feedback; Tier 2 state transitions; Tier 3 rare milestone feedback.
 
-Honor prefers-reduced-motion, avoid flashing/parallax/long blocking transitions, prefer transform/opacity, test low-end Android and Windows browsers. Acceptance: real state change, interruptible, accessible alternative, no hidden/delayed information.
+| Tier | Use |
+|---|---|
+| Tier 0 | No motion for dense/sensitive data and reduced-motion users |
+| Tier 1 | Micro-feedback |
+| Tier 2 | State transitions |
+| Tier 3 | Rare milestone feedback |
+
+## Constraints
+
+- Honor `prefers-reduced-motion`.
+- Avoid flashing, parallax and long blocking transitions.
+- Prefer transform/opacity.
+- Test low-end Android and Windows browsers.
+- Never hide or delay essential information behind animation.
+- Motion must not be required to understand state.
+
+## Acceptance criteria
+
+- [ ] Every animation corresponds to a real state change.
+- [ ] Motion is interruptible; navigation never waits for it.
+- [ ] Reduced-motion mode disables non-essential animation.
+- [ ] No fabricated progress or manipulative celebration.
+- [ ] Automated changes show timestamp/source.
+- [ ] Low-end Android and Windows browsers are tested.
+- [ ] The ambiguous nineteenth item remains unimplemented (Q25).
+
+## Open questions
+
+- Meaning of "filing" in principle 19 (Q25).
+- Whether motion tokens are centralized in a library (implementation decision).
