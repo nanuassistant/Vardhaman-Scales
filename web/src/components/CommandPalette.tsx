@@ -67,7 +67,7 @@ export default function CommandPalette({ onClose }: { onClose: () => void }) {
         label: 'Open customer portal',
         hint: `Preview ${store.tickets[0].number}`,
         icon: Users,
-        run: () => go(`/portal/${store.tickets[0].number}`),
+        run: () => go(`/portal/${store.tickets[0].token}`),
       });
     }
     return [...nav, ...actions];

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, FileText, ScanLine, ShieldCheck, Tag, Truck } from 'lucide-react';
 import { useAppStore } from '../store/AppStore';
 import type { Role } from '../types';
@@ -138,9 +138,9 @@ export default function Login() {
           </button>
 
           <div style={{ marginTop: 14, textAlign: 'center', fontSize: 11 }}>
-            <a href={`/portal/VS-SVC-2041`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
+            <Link to={`/portal/${store.tickets[0]?.token ?? '1-A7K2M9'}`} style={{ color: 'var(--accent)', fontWeight: 600 }}>
               Preview the customer portal
-            </a>
+            </Link>
           </div>
         </form>
       </div>

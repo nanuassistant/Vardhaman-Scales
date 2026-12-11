@@ -214,7 +214,7 @@ export default function Topbar({
                 <SettingsIcon size={14} /> Settings
               </button>
               {portalTicket && (
-                <button className="menu-item" onClick={() => navigate(`/portal/${portalTicket.number}`)}>
+                <button className="menu-item" onClick={() => navigate(`/portal/${portalTicket.token}`)}>
                   <ExternalLink size={14} /> Open customer portal
                 </button>
               )}

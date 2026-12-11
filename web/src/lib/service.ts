@@ -18,7 +18,12 @@ const baseUrl = (profile?: PrintProfile) => {
 export const portalUrl = (
   ticket: Pick<ServiceTicket, 'token' | 'number' | 'code'>,
   profile?: PrintProfile,
-) => `${baseUrl(profile)}/portal/${ticket.token || `${ticket.number}-${ticket.code}`}`;
+) => {
+  const token = ticket.token || `${ticket.number}-${ticket.code}`;
+  const path = `portal/${token}`;
+  // Production is deployed as a static site and uses HashRouter.
+  return import.meta.env.PROD ? `${baseUrl(profile)}/#/${path}` : `${baseUrl(profile)}/${path}`;
+};
 
 const phoneDigits = (phone?: string) => {
   const digits = (phone ?? '').replace(/\D/g, '');
