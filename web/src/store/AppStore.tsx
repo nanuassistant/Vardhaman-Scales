@@ -9,14 +9,22 @@ import {
   type ReactNode,
 } from 'react';
 import { seedState } from '../data/seed';
+import { billTotal } from '../lib/billing';
+import { formatINR } from '../lib/format';
 import type {
   ActivityEvent,
   AppState,
+  Bill,
+  BillKind,
+  BillLine,
+  BillStatus,
   Customer,
   Dispatch,
   InboundOrder,
   Item,
   LabelBatch,
+  LabelSize,
+  PrintProfile,
   Quotation,
   ReceiveResult,
   Role,
@@ -60,6 +68,19 @@ interface ReceiveLineInput {
   damaged: number;
 }
 
+interface BillInput {
+  kind: BillKind;
+  customerId: string;
+  date?: string;
+  items: BillLine[];
+  discount: number;
+  taxRate: number;
+  notes: string;
+  terms: string;
+  status?: BillStatus;
+  orderNumber?: string;
+}
+
 interface StoreContextValue extends AppState {
   toasts: Toast[];
   setRole: (role: Role) => void;
@@ -69,16 +90,21 @@ interface StoreContextValue extends AppState {
   addCustomer: (input: CustomerInput) => Customer;
   addTicket: (input: TicketInput) => ServiceTicket;
   updateTicketStatus: (id: string, status: TicketStatus) => void;
-  approveEstimate: (id: string, approved: boolean) => void;
+  approveEstimate: (id: string, approved: boolean, actor?: string) => void;
   convertQuotation: (id: string) => string;
   receiveGoods: (
     inboundId: string,
     lines: ReceiveLineInput[],
-    size: '2in' | '3in',
+    size: LabelSize,
     notes: string,
   ) => ReceiveResult;
   sendToPrinter: (batchId: string) => void;
   confirmPrinted: (batchId: string) => void;
+  addBill: (input: BillInput) => Bill;
+  updateBill: (id: string, patch: Partial<Bill>) => void;
+  markBillPaid: (id: string) => void;
+  voidBill: (id: string) => void;
+  updatePrintProfile: (patch: Partial<PrintProfile>) => void;
   lookupUnit: (code: string) => { unit: Unit; item?: Item } | null;
   logScan: (code: string, result: string, context?: string) => void;
   confirmSale: (codes: string[]) => SaleResult;
@@ -103,13 +129,44 @@ const roleNames: Record<Role, string> = {
 };
 
 const cloneSeed = (): AppState => JSON.parse(JSON.stringify(seedState)) as AppState;
-
 const loadState = (): AppState => {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return cloneSeed();
-    const parsed = JSON.parse(raw) as AppState;
-    return { ...cloneSeed(), ...parsed };
+    const parsed = JSON.parse(raw) as Partial<AppState> & {
+      labelBatches?: Array<LabelBatch & { size: LabelSize | '2in' | '3in' }>;
+    };
+    const base = cloneSeed();
+    const merged: AppState = {
+      ...base,
+      ...parsed,
+      print: { ...base.print, ...(parsed.print ?? {}) },
+    };
+    merged.labelBatches = (parsed.labelBatches ?? base.labelBatches).map((batch) => {
+      const legacySize = (batch as unknown as { size: string }).size;
+      return {
+        ...batch,
+        size: legacySize === '2in' ? '50x25' : legacySize === '3in' ? '50x50' : legacySize,
+      };
+    }) as LabelBatch[];
+    merged.tickets = (parsed.tickets ?? base.tickets).map((ticket, index) => {
+      const legacy = ticket as unknown as Partial<ServiceTicket>;
+      const sequence = Number.isFinite(legacy.sequence) ? Number(legacy.sequence) : index + 1;
+      const code = legacy.code ?? `S${Math.random().toString(36).slice(2, 7).toUpperCase()}`;
+      const legacyNumber = typeof legacy.number === 'string' ? legacy.number : '';
+      return {
+        ...ticket,
+        sequence,
+        code,
+        token: legacy.token ?? `${sequence}-${code}`,
+        number: /^\d+$/.test(legacyNumber) ? legacyNumber : String(sequence),
+      };
+    });
+    merged.serviceCounter =
+      typeof parsed.serviceCounter === 'number'
+        ? parsed.serviceCounter
+        : merged.tickets.reduce((max, ticket) => Math.max(max, ticket.sequence ?? 0), 0);
+    return merged;
   } catch {
     return cloneSeed();
   }
@@ -166,7 +223,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setState((prev) => ({ ...prev, theme: prev.theme === 'light' ? 'dark' : 'light' }));
+    setState((prev) => {
+      const order: Theme[] = ['royal', 'light', 'dark'];
+      const next = order[(order.indexOf(prev.theme) + 1) % order.length];
+      return { ...prev, theme: next };
+    });
   }, []);
 
   const addCustomer = useCallback((input: CustomerInput): Customer => {
@@ -196,9 +257,17 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const addTicket = useCallback((input: TicketInput): ServiceTicket => {
     const customer = state.customers.find((c) => c.id === input.customerId) ?? state.customers[0];
+    const sequence = state.serviceCounter >= 1000 ? 1 : state.serviceCounter + 1;
+    let code = '';
+    do {
+      code = crypto.randomUUID().replace(/-/g, '').slice(0, 6).toUpperCase();
+    } while (state.tickets.some((ticket) => ticket.code === code));
     const ticket: ServiceTicket = {
       id: `T-${crypto.randomUUID().slice(0, 8)}`,
-      number: `VS-SVC-${2048 + state.tickets.length}`,
+      number: String(sequence),
+      sequence,
+      code,
+      token: `${sequence}-${code}`,
       customerId: customer.id,
       customerName: customer.company,
       product: input.product,
@@ -215,15 +284,16 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     };
     setState((prev) => ({
       ...prev,
+      serviceCounter: sequence,
       tickets: [ticket, ...prev.tickets],
       activity: [
-        event(prev.userName, prev.role, 'Service ticket created', `${ticket.number} · ${customer.company}`, 'Service intake', 'success'),
+        event(prev.userName, prev.role, 'Service ticket created', `${ticket.number}-${ticket.code} · ${customer.company}`, 'Service intake', 'success'),
         ...prev.activity,
       ],
     }));
-    notify(`${ticket.number} created for ${customer.company}.`);
+    notify(`Service ${ticket.number} (${ticket.code}) created for ${customer.company}.`);
     return ticket;
-  }, [notify, state.customers, state.tickets.length]);
+  }, [notify, state.customers, state.serviceCounter, state.tickets]);
 
   const updateTicketStatus = useCallback((id: string, status: TicketStatus) => {
     setState((prev) => {
@@ -249,10 +319,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     notify(`Ticket updated to ${status}.`, 'info');
   }, [notify]);
 
-  const approveEstimate = useCallback((id: string, approved: boolean) => {
+  const approveEstimate = useCallback((id: string, approved: boolean, actor = 'Customer portal') => {
     setState((prev) => {
       const ticket = prev.tickets.find((t) => t.id === id);
       if (!ticket) return prev;
+      const byCustomer = actor === 'Customer portal';
+      const note = approved
+        ? `${byCustomer ? 'Customer' : 'Staff'} approved ₹${ticket.estimate.toLocaleString('en-IN')}`
+        : `${byCustomer ? 'Customer' : 'Staff'} rejected the estimate.`;
       return {
         ...prev,
         tickets: prev.tickets.map((t) =>
@@ -266,7 +340,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
                   {
                     label: approved ? 'Estimate approved' : 'Estimate rejected',
                     time: new Date().toISOString(),
-                    note: approved ? `Customer approved ₹${ticket.estimate.toLocaleString('en-IN')}` : 'Customer rejected the estimate.',
+                    note,
                   },
                 ],
               }
@@ -277,8 +351,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             prev.userName,
             prev.role,
             approved ? 'Estimate approved' : 'Estimate rejected',
-            `${ticket.number} · ${ticket.customerName}`,
-            'Customer decision',
+            `${ticket.number}-${ticket.code} · ${ticket.customerName}`,
+            actor,
             approved ? 'success' : 'warning',
             `₹${ticket.estimate.toLocaleString('en-IN')}`,
           ),
@@ -319,7 +393,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [notify, state.orders.length, state.quotations]);
 
   const receiveGoods = useCallback(
-    (inboundId: string, lines: ReceiveLineInput[], size: '2in' | '3in', notes: string): ReceiveResult => {
+    (inboundId: string, lines: ReceiveLineInput[], size: LabelSize, notes: string): ReceiveResult => {
       const inbound = state.inbound.find((i) => i.id === inboundId);
       if (!inbound) return { batchId: '', unitCodes: [], labels: 0 };
       const batchId = `LB-${1003 + state.labelBatches.length}`;
@@ -699,6 +773,101 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     notify('Delivery verified with POD. Dispatch marked delivered.');
   }, [notify]);
 
+  const addBill = useCallback((input: BillInput): Bill => {
+    const customer = state.customers.find((c) => c.id === input.customerId) ?? state.customers[0];
+    const sequence = state.bills.filter((b) => b.kind === input.kind).length;
+    const number = input.kind === 'Invoice' ? `INV-${2103 + sequence}` : `EST-${3102 + sequence}`;
+    const bill: Bill = {
+      id: `BILL-${crypto.randomUUID().slice(0, 8)}`,
+      number,
+      kind: input.kind,
+      customerId: customer.id,
+      customerName: customer.company || customer.name,
+      phone: customer.phone,
+      date: input.date ?? new Date().toISOString(),
+      items: input.items.length > 0 ? input.items : [{ description: 'New line item', qty: 1, rate: 0 }],
+      discount: Math.max(0, input.discount),
+      taxRate: Math.max(0, input.taxRate),
+      notes: input.notes,
+      terms: input.terms,
+      status: input.status ?? 'Issued',
+      createdAt: new Date().toISOString(),
+      orderNumber: input.orderNumber,
+    };
+    setState((prev) => ({
+      ...prev,
+      bills: [bill, ...prev.bills],
+      activity: [
+        event(
+          prev.userName,
+          prev.role,
+          `${bill.kind} created`,
+          `${bill.number} · ${bill.customerName}`,
+          'Billing',
+          'success',
+          formatINR(billTotal(bill)),
+        ),
+        ...prev.activity,
+      ],
+    }));
+    notify(`${bill.kind} ${bill.number} saved for ${bill.customerName}.`);
+    return bill;
+  }, [notify, state.bills, state.customers]);
+
+  const updateBill = useCallback((id: string, patch: Partial<Bill>) => {
+    setState((prev) => {
+      const bill = prev.bills.find((b) => b.id === id);
+      if (!bill) return prev;
+      return {
+        ...prev,
+        bills: prev.bills.map((b) => (b.id === id ? { ...b, ...patch } : b)),
+        activity: [
+          event(prev.userName, prev.role, 'Bill updated', `${bill.number} · ${bill.customerName}`, 'Billing', 'info'),
+          ...prev.activity,
+        ],
+      };
+    });
+    notify('Bill changes saved.', 'info');
+  }, [notify]);
+
+  const markBillPaid = useCallback((id: string) => {
+    setState((prev) => {
+      const bill = prev.bills.find((b) => b.id === id);
+      if (!bill) return prev;
+      return {
+        ...prev,
+        bills: prev.bills.map((b) =>
+          b.id === id ? { ...b, status: 'Paid', paidAt: new Date().toISOString() } : b,
+        ),
+        activity: [
+          event(prev.userName, prev.role, 'Payment recorded', `${bill.number} · ${bill.customerName}`, 'Billing', 'success', formatINR(billTotal(bill))),
+          ...prev.activity,
+        ],
+      };
+    });
+    notify('Payment recorded manually. No gateway is connected.', 'info');
+  }, [notify]);
+
+  const voidBill = useCallback((id: string) => {
+    setState((prev) => {
+      const bill = prev.bills.find((b) => b.id === id);
+      if (!bill) return prev;
+      return {
+        ...prev,
+        bills: prev.bills.map((b) => (b.id === id ? { ...b, status: 'Void' } : b)),
+        activity: [
+          event(prev.userName, prev.role, 'Bill voided', `${bill.number} · ${bill.customerName}`, 'Billing', 'warning'),
+          ...prev.activity,
+        ],
+      };
+    });
+    notify('Bill marked void. It stays in the record for audit.', 'warning');
+  }, [notify]);
+
+  const updatePrintProfile = useCallback((patch: Partial<PrintProfile>) => {
+    setState((prev) => ({ ...prev, print: { ...prev.print, ...patch } }));
+  }, []);
+
   const markNotificationRead = useCallback((id: string) => {
     setState((prev) => ({
       ...prev,
@@ -739,6 +908,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addLR,
       addDispatchEvent,
       markDelivered,
+      addBill,
+      updateBill,
+      markBillPaid,
+      voidBill,
+      updatePrintProfile,
       markNotificationRead,
       markAllNotificationsRead,
       resetDemo,
@@ -766,6 +940,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       addLR,
       addDispatchEvent,
       markDelivered,
+      addBill,
+      updateBill,
+      markBillPaid,
+      voidBill,
+      updatePrintProfile,
       markNotificationRead,
       markAllNotificationsRead,
       resetDemo,

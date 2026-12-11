@@ -1,4 +1,4 @@
-import { lazy } from 'react';
+import { lazy, Suspense } from 'react';
 import { Navigate, Route, Routes, Link } from 'react-router-dom';
 import Shell from './components/Shell';
 import Login from './components/Login';
@@ -8,6 +8,9 @@ const Dashboard = lazy(() => import('./pages/Dashboard'));
 const Customers = lazy(() => import('./pages/Customers'));
 const Quotations = lazy(() => import('./pages/Quotations'));
 const Orders = lazy(() => import('./pages/Orders'));
+const Billing = lazy(() => import('./pages/Billing'));
+const BillPrint = lazy(() => import('./pages/BillPrint'));
+const ServiceLabelPrint = lazy(() => import('./pages/ServiceLabelPrint'));
 const Service = lazy(() => import('./pages/Service'));
 const ServiceDetail = lazy(() => import('./pages/ServiceDetail'));
 const Inbound = lazy(() => import('./pages/Inbound'));
@@ -42,11 +45,14 @@ export default function App() {
       <Route path="/" element={<Navigate to="/app" replace />} />
       <Route path="/login" element={<Login />} />
       <Route path="/portal/:token" element={<Portal />} />
+      <Route path="/print/bill/:id" element={<Suspense fallback={null}><BillPrint /></Suspense>} />
+      <Route path="/print/service/:id" element={<Suspense fallback={null}><ServiceLabelPrint /></Suspense>} />
       <Route path="/app" element={<Shell />}>
         <Route index element={<Dashboard />} />
         <Route path="customers" element={<Customers />} />
         <Route path="quotations" element={<Quotations />} />
         <Route path="orders" element={<Orders />} />
+        <Route path="billing" element={<Billing />} />
         <Route path="service" element={<Service />} />
         <Route path="service/:id" element={<ServiceDetail />} />
         <Route path="inbound" element={<Inbound />} />

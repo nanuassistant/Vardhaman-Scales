@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ArrowRight, ScanLine, ShieldCheck, Tag, Truck, Wrench } from 'lucide-react';
+import { ArrowRight, FileText, ScanLine, ShieldCheck, Tag, Truck } from 'lucide-react';
 import { useAppStore } from '../store/AppStore';
 import type { Role } from '../types';
 
@@ -25,9 +25,17 @@ export default function Login() {
     navigate('/app');
   };
 
+  const parallax = (event: React.MouseEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    event.currentTarget.style.setProperty('--mx', `${((event.clientX - rect.left) / rect.width - 0.5) * 2}`);
+    event.currentTarget.style.setProperty('--my', `${((event.clientY - rect.top) / rect.height - 0.5) * 2}`);
+  };
+
   return (
     <div className="login">
-      <div className="login-art">
+      <div className="login-art" onMouseMove={parallax} onMouseLeave={(event) => { event.currentTarget.style.setProperty('--mx', '0'); event.currentTarget.style.setProperty('--my', '0'); }}>
+        <span className="login-orb login-orb-1" aria-hidden="true" />
+        <span className="login-orb login-orb-2" aria-hidden="true" />
         <div className="flex gap-2" style={{ position: 'relative', zIndex: 1 }}>
           <div className="brand-mark" style={{ width: 40, height: 40, borderRadius: 12 }}>
             <svg width="21" height="21" viewBox="0 0 24 24" fill="none" aria-hidden="true">
@@ -43,11 +51,11 @@ export default function Login() {
 
         <div style={{ position: 'relative', zIndex: 1 }}>
           <h1>
-            Every scale,<br />from <span>arrival</span> to delivery.
+            Run the shop like a<br /><span>precision instrument.</span>
           </h1>
           <p>
-            One workspace for service jobs, quotations, inbound goods, per-unit labels,
-            scan-to-sell, dispatch and customer updates.
+            Service, sales, inbound goods, per-unit QR labels, scan-to-sell, dispatch,
+            and 58 mm / 80 mm bills that print over Bluetooth.
           </p>
           <div className="login-feature-list">
             <div className="login-feature">
@@ -59,12 +67,12 @@ export default function Login() {
               <span>Scan the unit code at the counter — sold once, blocked twice.</span>
             </div>
             <div className="login-feature">
-              <span className="login-feature-icon"><Wrench size={13} /></span>
-              <span>Service tickets with estimates, parts, QC and pickup.</span>
+              <span className="login-feature-icon"><FileText size={13} /></span>
+              <span>Estimates and bills with your header, GSTIN, terms and footer.</span>
             </div>
             <div className="login-feature">
               <span className="login-feature-icon"><Truck size={13} /></span>
-              <span>Dispatch IDs, LR pending, tracking events and POD.</span>
+              <span>Bluetooth thermal printing for 50×25 labels and 58/80 mm paper.</span>
             </div>
           </div>
         </div>

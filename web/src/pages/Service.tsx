@@ -41,7 +41,7 @@ export default function Service() {
     const q = query.trim().toLowerCase();
     if (!q) return store.tickets;
     return store.tickets.filter((ticket) =>
-      `${ticket.number} ${ticket.customerName} ${ticket.product} ${ticket.serial} ${ticket.technician}`.toLowerCase().includes(q),
+      `${ticket.number} ${ticket.code} ${ticket.customerName} ${ticket.product} ${ticket.serial} ${ticket.technician}`.toLowerCase().includes(q),
     );
   }, [query, store.tickets]);
 
@@ -103,13 +103,13 @@ export default function Service() {
                 {jobs.map((ticket) => (
                   <Link className="job-card" to={`/app/service/${ticket.id}`} key={ticket.id}>
                     <div className="job-top">
-                      <span className="job-id">{ticket.number}</span>
+                      <span className="job-id mono">#{ticket.number}</span>
                       <span className={`priority priority-${ticket.priority.toLowerCase()}`}>{ticket.priority}</span>
                     </div>
                     <div className="job-title" style={{ marginTop: 6 }}>{ticket.product}</div>
                     <div className="job-meta">{ticket.customerName}</div>
                     <div className="job-foot">
-                      <span className="job-id">{ticket.technician}</span>
+                      <span className="job-id mono">CODE {ticket.code}</span>
                       <span className="job-id">{ticket.estimate ? formatINR(ticket.estimate) : 'No estimate'}</span>
                     </div>
                   </Link>
@@ -137,8 +137,8 @@ export default function Service() {
               {filtered.map((ticket) => (
                 <tr key={ticket.id} className="row-click" onClick={() => navigate(`/app/service/${ticket.id}`)}>
                   <td>
-                    <span className="cell-main mono">{ticket.number}</span>
-                    <span className={`priority priority-${ticket.priority.toLowerCase()}`}>{ticket.priority}</span>
+                    <span className="cell-main mono">#{ticket.number}</span>
+                    <span className="cell-sub mono">{ticket.code}</span>
                   </td>
                   <td>{ticket.customerName}</td>
                   <td>

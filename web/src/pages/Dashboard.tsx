@@ -11,6 +11,7 @@ import {
   LineChart as LineChartIcon,
   PackageSearch,
   QrCode,
+  ReceiptText,
   ScanLine,
   Tag,
   Truck,
@@ -28,7 +29,8 @@ import {
   YAxis,
 } from 'recharts';
 import { useAppStore } from '../store/AppStore';
-import { Empty, Metric, PageHead, SectionHead, StatusChip } from '../components/ui';
+import { Empty, Metric, SectionHead, StatusChip } from '../components/ui';
+import Hero from '../components/Hero';
 import { formatINR, timeAgo } from '../lib/format';
 
 const trend = [
@@ -180,16 +182,44 @@ export default function Dashboard() {
 
   return (
     <>
-      <PageHead
+      <Hero
         eyebrow={copy.eyebrow}
         title={copy.title}
         sub={copy.sub}
         actions={
           <>
-            <Link className="btn" to="/app/insights"><LineChartIcon size={14} /> Insights</Link>
-            <Link className="btn" to="/app/scan"><ScanLine size={14} /> Scan to sell</Link>
-            <Link className="btn btn-primary" to="/app/receiving">Receive goods <ArrowUpRight size={14} /></Link>
+            <Link className="btn hero-btn-glass" to="/app/insights"><LineChartIcon size={14} /> Insights</Link>
+            <Link className="btn hero-btn-glass" to="/app/scan"><ScanLine size={14} /> Scan to sell</Link>
+            <Link className="btn hero-btn-light" to="/app/billing"><ReceiptText size={14} /> New bill</Link>
+            <Link className="btn hero-btn-solid" to="/app/receiving">Receive goods <ArrowUpRight size={14} /></Link>
           </>
+        }
+        aside={
+          <div className="hero-panel">
+            <div className="hero-panel-head">
+              <span className="hero-live" /> Live workspace
+              <span className="hero-panel-time">Today</span>
+            </div>
+            <div className="hero-panel-row">
+              <span><CheckCircle2 size={13} /> Awaiting approval</span>
+              <strong>{awaiting.length}</strong>
+            </div>
+            <div className="hero-panel-row">
+              <span><Tag size={13} /> Labels ready</span>
+              <strong>{readyLabels.reduce((sum, batch) => sum + batch.unitCodes.length, 0)}</strong>
+            </div>
+            <div className="hero-panel-row">
+              <span><Truck size={13} /> LR pending</span>
+              <strong>{lrPending.length}</strong>
+            </div>
+            <div className="hero-panel-row">
+              <span><AlertTriangle size={13} /> Inbound overdue</span>
+              <strong>{overdue.length}</strong>
+            </div>
+            <Link className="hero-panel-link" to="/app/billing">
+              Create estimate or bill <ArrowUpRight size={13} />
+            </Link>
+          </div>
         }
       />
 

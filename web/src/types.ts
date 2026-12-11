@@ -1,5 +1,5 @@
 export type Role = 'Owner' | 'Sales' | 'Stores' | 'Technician' | 'Dispatch';
-export type Theme = 'light' | 'dark';
+export type Theme = 'light' | 'dark' | 'royal';
 
 export interface Customer {
   id: string;
@@ -65,7 +65,14 @@ export interface TicketEvent {
 
 export interface ServiceTicket {
   id: string;
+  /** Human-facing service number, 1–1000, zero padded. */
   number: string;
+  /** Raw sequence in the current 1–1000 cycle. */
+  sequence: number;
+  /** Short unique code appended to every number so recycled numbers stay unique. */
+  code: string;
+  /** URL-safe public token used by the QR label and customer portal. */
+  token: string;
   customerId: string;
   customerName: string;
   product: string;
@@ -128,14 +135,63 @@ export interface Unit {
   saleRef?: string;
 }
 
+export type LabelSize = '50x25' | '50x50';
+
 export interface LabelBatch {
   id: string;
   inboundId: string;
-  size: '2in' | '3in';
+  size: LabelSize;
   status: 'ready' | 'sent' | 'printed';
   unitCodes: string[];
   createdAt: string;
   confirmedAt?: string;
+}
+
+export type BillKind = 'Estimate' | 'Invoice';
+export type BillStatus = 'Draft' | 'Issued' | 'Paid' | 'Void';
+
+export interface BillLine {
+  description: string;
+  qty: number;
+  rate: number;
+}
+
+export interface Bill {
+  id: string;
+  number: string;
+  kind: BillKind;
+  customerId: string;
+  customerName: string;
+  phone: string;
+  date: string;
+  items: BillLine[];
+  discount: number;
+  taxRate: number;
+  notes: string;
+  terms: string;
+  status: BillStatus;
+  createdAt: string;
+  paidAt?: string;
+  orderNumber?: string;
+}
+
+export type PaperWidth = '58mm' | '80mm';
+
+export interface PrintProfile {
+  businessName: string;
+  tagline: string;
+  address: string;
+  phone: string;
+  email: string;
+  gstin: string;
+  footer: string;
+  terms: string;
+  paper: PaperWidth;
+  labelSize: LabelSize;
+  serviceUuid: string;
+  characteristicUuid: string;
+  /** Public origin used inside QR codes. Empty means the current browser origin. */
+  portalBase: string;
 }
 
 export interface Receipt {
@@ -237,6 +293,10 @@ export interface AppState {
   activity: ActivityEvent[];
   scans: ScanEvent[];
   notifications: Notification[];
+  bills: Bill[];
+  print: PrintProfile;
+  /** Last service sequence issued. Rolls over to 1 after 1000. */
+  serviceCounter: number;
 }
 
 export interface SaleResult {

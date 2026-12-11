@@ -1,5 +1,11 @@
 # Vardhaman Scales — Company Operations OS
 
+> **Open the live app:** **https://nanuassistant.github.io/Vardhaman-Scales/**
+>
+> The live site is the royal-blue React workspace built in [`web/`](web/) — dashboard,
+> billing and 58/80 mm thermal receipts, service jobs with QR labels, inventory,
+> labels, dispatch, insights and the customer service portal.
+>
 > Documentation-first blueprint for an internal platform that runs the company's
 > customer, sales, service, inventory, purchasing, returns and dispatch operations.
 

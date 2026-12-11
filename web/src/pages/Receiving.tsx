@@ -13,7 +13,7 @@ import {
 import { useAppStore } from '../store/AppStore';
 import { Empty, PageHead, StatusChip } from '../components/ui';
 import { formatShortDate } from '../lib/format';
-import type { ReceiveResult } from '../types';
+import type { LabelSize, ReceiveResult } from '../types';
 
 type LineInput = { accepted: number; damaged: number };
 
@@ -30,7 +30,7 @@ export default function Receiving() {
 
   const [selectedId, setSelectedId] = useState(initialId);
   const [inputs, setInputs] = useState<Record<string, LineInput>>({});
-  const [size, setSize] = useState<'2in' | '3in'>('2in');
+  const [size, setSize] = useState<LabelSize>(store.print.labelSize);
   const [notes, setNotes] = useState('');
   const [result, setResult] = useState<ReceiveResult | null>(null);
   const [error, setError] = useState('');
@@ -217,8 +217,8 @@ export default function Receiving() {
                   <div className="field">
                     <label>Label size</label>
                     <div className="tabs">
-                      <button className={`tab ${size === '2in' ? 'active' : ''}`} onClick={() => setSize('2in')}>2 inch</button>
-                      <button className={`tab ${size === '3in' ? 'active' : ''}`} onClick={() => setSize('3in')}>3 inch</button>
+                      <button className={`tab ${size === '50x25' ? 'active' : ''}`} onClick={() => setSize('50x25')}>50 × 25 mm</button>
+                      <button className={`tab ${size === '50x50' ? 'active' : ''}`} onClick={() => setSize('50x50')}>50 × 50 mm</button>
                     </div>
                     <span className="field-hint">Exact printer model, dimensions and the owner’s label design are still open.</span>
                   </div>

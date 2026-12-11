@@ -2,18 +2,35 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Bluetooth,
   CheckCircle2,
+  Download,
   ExternalLink,
+  FileDown,
   MessageSquare,
+  Printer,
+  QrCode,
   ShieldCheck,
   User,
   Wrench,
   XCircle,
 } from 'lucide-react';
 import { useAppStore } from '../store/AppStore';
+import { usePrinter } from '../store/PrinterProvider';
 import { Empty, PageHead, StatusChip, Timeline } from '../components/ui';
+import ServiceLabel from '../components/ServiceLabel';
+import { buildServiceLabel } from '../lib/printer';
+import {
+  downloadServiceReport,
+  openServiceReport,
+  portalUrl,
+  serviceReportHtml,
+  serviceWhatsAppMessage,
+  ticketRef,
+  whatsappLink,
+} from '../lib/service';
 import { formatDateTime, formatINR, formatShortDate } from '../lib/format';
-import type { TicketStatus } from '../types';
+import type { LabelSize, TicketStatus } from '../types';
 
 const stages: TicketStatus[] = ['Received', 'Diagnosis', 'Awaiting approval', 'In repair', 'Parts pending', 'QC', 'Ready', 'Closed'];
 
@@ -33,21 +50,66 @@ export default function ServiceDetail() {
   }
 
   const customer = store.customers.find((item) => item.id === ticket.customerId);
-  const portalLink = `/portal/${ticket.number}`;
+  const portalLink = `/portal/${ticket.token}`;
+  const publicUrl = portalUrl(ticket, store.print);
+  const printer = usePrinter();
+  const [labelSize, setLabelSize] = useState<LabelSize>(store.print.labelSize);
+  const [busy, setBusy] = useState(false);
+
+  const reportHtml = () => serviceReportHtml(ticket, store.print, publicUrl, customer);
+
+  const shareWhatsApp = () => {
+    const message = serviceWhatsAppMessage(ticket, store.print, publicUrl);
+    window.open(whatsappLink(customer?.phone, message), '_blank', 'noopener');
+    store.notify('WhatsApp opened with the service number, portal link and estimate message.', 'info');
+  };
+
+  const downloadReport = () => {
+    downloadServiceReport(reportHtml(), ticket);
+    store.notify(`Service report for #${ticket.number} downloaded.`, 'success');
+  };
+
+  const printLabel = async () => {
+    setBusy(true);
+    try {
+      const connected =
+        printer.status === 'connected' ||
+        printer.status === 'printing' ||
+        (await printer.connect(store.print));
+      if (!connected) {
+        store.notify(printer.message || 'Connect a Bluetooth label printer first.', 'warning');
+        return;
+      }
+      const ok = await printer.print(
+        buildServiceLabel(ticket, store.print, labelSize, publicUrl),
+        `service #${ticket.number} label`,
+      );
+      store.notify(
+        ok
+          ? `Label for #${ticket.number} sent over Bluetooth. Check the physical label.`
+          : 'Label print failed. Use browser print or check the printer.',
+        ok ? 'success' : 'warning',
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
 
   return (
     <>
       <PageHead
-        eyebrow={`${ticket.number} · ${ticket.priority} priority`}
+        eyebrow={`${ticketRef(ticket)} · ${ticket.priority} priority`}
         title={ticket.product}
         sub={`${ticket.customerName} · Serial ${ticket.serial}`}
         actions={
           <>
             <button className="btn" onClick={() => navigate('/app/service')}><ArrowLeft size={14} /> All jobs</button>
-            <Link className="btn" to={portalLink}><ExternalLink size={14} /> Customer portal</Link>
-            <button className="btn btn-primary" onClick={() => store.notify('Estimate PDF is not connected in this demo. Nothing was sent.', 'info')}>
-              <MessageSquare size={14} /> Send update
-            </button>
+            <Link className="btn" to={portalLink} target="_blank"><ExternalLink size={14} /> Customer portal</Link>
+            <button className="btn" onClick={shareWhatsApp}><MessageSquare size={14} /> WhatsApp</button>
+            <button className="btn" onClick={downloadReport}><Download size={14} /> Report</button>
+            <Link className="btn btn-primary" to={`/print/service/${ticket.id}`} target="_blank">
+              <Printer size={14} /> Print label
+            </Link>
           </>
         }
       />
@@ -64,7 +126,9 @@ export default function ServiceDetail() {
             </div>
             <div className="card-body">
               <dl className="kv">
-                <dt>Ticket</dt><dd className="mono">{ticket.number}</dd>
+                <dt>Service no.</dt><dd className="mono">#{ticket.number}</dd>
+                <dt>Unique code</dt><dd className="mono">{ticket.code}</dd>
+                <dt>Ticket</dt><dd className="mono">{ticketRef(ticket)}</dd>
                 <dt>Customer</dt><dd>{ticket.customerName}</dd>
                 <dt>Product</dt><dd>{ticket.product}</dd>
                 <dt>Serial</dt><dd className="mono">{ticket.serial}</dd>
@@ -151,23 +215,62 @@ export default function ServiceDetail() {
               {ticket.estimate ? formatINR(ticket.estimate) : 'Not prepared'}
             </div>
             <div className="muted" style={{ fontSize: 10.5, marginTop: 4, lineHeight: 1.5 }}>
-              Customer approval is required before chargeable work. In production the decision comes from the portal; here you can simulate it.
+              The customer approves from the QR portal. Staff can record a phone or counter approval here; the activity trail keeps the source.
             </div>
             <div className="flex gap-2 wrap mt-2">
               <button
                 className="btn btn-primary"
                 disabled={!ticket.estimate || ticket.estimateStatus !== 'Pending'}
-                onClick={() => store.approveEstimate(ticket.id, true)}
+                onClick={() => store.approveEstimate(ticket.id, true, `Staff recorded · ${store.userName}`)}
               >
-                <CheckCircle2 size={14} /> Simulate approve
+                <CheckCircle2 size={14} /> Record approval
               </button>
               <button
                 className="btn btn-danger"
                 disabled={!ticket.estimate || ticket.estimateStatus !== 'Pending'}
-                onClick={() => store.approveEstimate(ticket.id, false)}
+                onClick={() => store.approveEstimate(ticket.id, false, `Staff recorded · ${store.userName}`)}
               >
                 <XCircle size={14} /> Reject
               </button>
+            </div>
+            <div className="flex gap-2 wrap mt-2">
+              <button className="btn btn-sm" onClick={shareWhatsApp}>
+                <MessageSquare size={13} /> Send number &amp; approval link
+              </button>
+              <button className="btn btn-sm" onClick={() => openServiceReport(reportHtml())}>
+                <FileDown size={13} /> Save PDF / print
+              </button>
+            </div>
+          </div>
+
+          <div className="card card-pad service-label-card">
+            <div className="flex" style={{ justifyContent: 'space-between', gap: 10 }}>
+              <div>
+                <div className="section-title">QR label</div>
+                <p className="card-sub">Scan opens the full status, approval and download page.</p>
+              </div>
+              <QrCode size={16} style={{ color: 'var(--accent)' }} />
+            </div>
+            <div className="label-size-switch mt-2">
+              <button className={`tab ${labelSize === '50x25' ? 'active' : ''}`} onClick={() => setLabelSize('50x25')}>50 × 25 mm</button>
+              <button className={`tab ${labelSize === '50x50' ? 'active' : ''}`} onClick={() => setLabelSize('50x50')}>50 × 50 mm</button>
+            </div>
+            <div className="service-label-stage">
+              <ServiceLabel ticket={ticket} profile={store.print} size={labelSize} />
+            </div>
+            <div className="flex gap-2 wrap mt-2">
+              <button className="btn btn-primary btn-sm" onClick={() => void printLabel()} disabled={busy}>
+                <Bluetooth size={13} /> {busy ? 'Sending…' : 'Bluetooth print'}
+              </button>
+              <Link className="btn btn-sm" to={`/print/service/${ticket.id}`} target="_blank">
+                <Printer size={13} /> Browser print
+              </Link>
+              <button className="btn btn-sm" onClick={shareWhatsApp}>
+                <MessageSquare size={13} /> WhatsApp
+              </button>
+            </div>
+            <div className="field-hint mt-2">
+              Number rolls 1 → 1000 then starts again at 1. The unique code below the number always keeps the record distinct.
             </div>
           </div>
 

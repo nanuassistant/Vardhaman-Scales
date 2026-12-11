@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertTriangle, Check, Printer, QrCode, ScanLine, Tag, Truck } from 'lucide-react';
+import { AlertTriangle, Bluetooth, Check, Printer, QrCode, ScanLine, Tag, Truck } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAppStore } from '../store/AppStore';
+import { usePrinter } from '../store/PrinterProvider';
 import { Drawer, Empty, Metric, PageHead, StatusChip } from '../components/ui';
+import PrinterBar from '../components/PrinterBar';
+import { buildLabels } from '../lib/printer';
 import { formatDateTime, formatShortDate } from '../lib/format';
 
 export default function Labels() {
   const store = useAppStore();
+  const printer = usePrinter();
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const batch = store.labelBatches.find((item) => item.id === selectedId);
@@ -28,6 +32,25 @@ export default function Labels() {
         return unit ? [unit] : [];
       })
     : [];
+
+  const printBatch = async (target: typeof batch) => {
+    if (!target) return;
+    const units = target.unitCodes.flatMap((code) => {
+      const unit = store.units.find((entry) => entry.code === code);
+      return unit ? [{ ...unit, price: store.items.find((item) => item.id === unit.itemId)?.price }] : [];
+    });
+    const connected = printer.status === 'connected' || printer.status === 'printing' || (await printer.connect(store.print));
+    if (!connected) {
+      store.notify(printer.message || 'Connect a Bluetooth label printer first.', 'warning');
+      return;
+    }
+    const ok = await printer.print(
+      buildLabels(units, { ...store.print, labelSize: target.size }, target.size),
+      `${units.length} label(s)`,
+    );
+    if (ok && target.status === 'ready') store.sendToPrinter(target.id);
+    store.notify(ok ? `${units.length} label(s) sent. Confirm after the paper comes out.` : 'Label print failed.', ok ? 'info' : 'warning');
+  };
 
   return (
     <>
@@ -68,7 +91,7 @@ export default function Labels() {
                     <span className="cell-main" style={{ fontWeight: 500 }}>{order?.number ?? '—'}</span>
                     <span className="cell-sub">{order?.supplier ?? 'Unknown supplier'}</span>
                   </td>
-                  <td>{item.size === '2in' ? '2 inch' : '3 inch'}</td>
+                  <td>{item.size === '50x25' ? '50 × 25 mm' : '50 × 50 mm'}</td>
                   <td className="right">{item.unitCodes.length}</td>
                   <td><StatusChip status={item.status} /></td>
                   <td className="muted">{formatShortDate(item.createdAt)}</td>
@@ -104,19 +127,22 @@ export default function Labels() {
       <div className="grid grid-2 mt-3">
         <div className="card card-pad">
           <div className="flex" style={{ justifyContent: 'space-between' }}>
-            <div className="section-title">Printing setup</div>
-            <span className="chip chip-warn">Not configured</span>
+            <div className="section-title">Bluetooth label printer</div>
+            <Bluetooth size={16} style={{ color: 'var(--accent)' }} />
           </div>
+          <p className="card-sub">Pair a BLE thermal printer, then send the batch straight from this panel.</p>
+          <div className="mt-2"><PrinterBar /></div>
           <dl className="kv mt-2">
-            <dt>Printer</dt><dd>Model not selected</dd>
-            <dt>Connection</dt><dd>USB / network / Bluetooth — open</dd>
-            <dt>Label size</dt><dd>2 inch or 3 inch (demo)</dd>
-            <dt>Symbology</dt><dd>QR code (barcode optional)</dd>
-            <dt>Design</dt><dd>Owner’s existing artwork pending</dd>
+            <dt>Label roll</dt><dd>{store.print.labelSize === '50x25' ? '50 × 25 mm' : '50 × 50 mm'}</dd>
+            <dt>Escapes</dt><dd>ESC/POS, QR + text, chunked writes</dd>
+            <dt>Symbology</dt><dd>QR code</dd>
+            <dt>Browser fallback</dt><dd>Preview the label sheet from any device</dd>
           </dl>
-          <button className="btn btn-sm mt-2" onClick={() => store.notify('Test print is not connected. Choose a printer model first.', 'info')}>
-            <Printer size={13} /> Test print
-          </button>
+          <div className="flex gap-2 wrap mt-2">
+            <button className="btn btn-sm" onClick={() => store.notify('Report preview: labels use the code QR, product name and shop header. Exact artwork can be changed in Settings.', 'info')}>
+              <Printer size={13} /> Preview template
+            </button>
+          </div>
         </div>
 
         <div className="card card-pad" style={{ background: 'var(--surface-2)' }}>
@@ -135,7 +161,7 @@ export default function Labels() {
       <Drawer
         open={Boolean(batch)}
         title={batch?.id ?? 'Label batch'}
-        sub={batch ? `${batch.unitCodes.length} label(s) · ${batch.size === '2in' ? '2 inch' : '3 inch'}` : undefined}
+        sub={batch ? `${batch.unitCodes.length} label(s) · ${batch.size === '50x25' ? '50 × 25 mm' : '50 × 50 mm'}` : undefined}
         onClose={() => setSelectedId(null)}
       >
         {batch && (
@@ -154,9 +180,12 @@ export default function Labels() {
             </dl>
 
             <div className="flex gap-2 wrap mt-2">
+              <button className="btn btn-primary" onClick={() => void printBatch(batch)}>
+                <Bluetooth size={14} /> Print over Bluetooth
+              </button>
               {batch.status === 'ready' && (
-                <button className="btn btn-primary" onClick={() => store.sendToPrinter(batch.id)}>
-                  <Printer size={14} /> Send to printer
+                <button className="btn" onClick={() => store.sendToPrinter(batch.id)}>
+                  <Printer size={14} /> Mark sent
                 </button>
               )}
               {batch.status === 'sent' && (
@@ -165,7 +194,7 @@ export default function Labels() {
                 </button>
               )}
               {batch.status === 'printed' && (
-                <button className="btn" onClick={() => store.notify(`Reprint job created for ${batch.unitCodes.length} label(s). Same codes retained.`, 'info')}>
+                <button className="btn" onClick={() => void printBatch(batch)}>
                   <Printer size={14} /> Reprint batch
                 </button>
               )}

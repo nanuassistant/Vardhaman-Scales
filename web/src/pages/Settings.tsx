@@ -1,12 +1,16 @@
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  Bluetooth,
   CheckCircle2,
+  Crown,
   Database,
   Download,
   Moon,
+  Palette,
   Plug,
   Printer,
+  ReceiptText,
   RotateCcw,
   ShieldCheck,
   Sparkles,
@@ -15,7 +19,8 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '../store/AppStore';
 import { PageHead, StatusChip } from '../components/ui';
-import type { Role } from '../types';
+import PrinterBar from '../components/PrinterBar';
+import type { LabelSize, PaperWidth, Role } from '../types';
 
 const roleRows: { role: Role; scope: string; approval: string }[] = [
   { role: 'Owner', scope: 'All records, approvals, settings, insights', approval: 'Final approval authority' },
@@ -46,6 +51,8 @@ export default function Settings() {
       activity: store.activity,
       scans: store.scans,
       notifications: store.notifications,
+      bills: store.bills,
+      print: store.print,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
@@ -94,20 +101,26 @@ export default function Settings() {
 
         <div className="card card-pad">
           <div className="section-title">Appearance</div>
-          <p className="card-sub" style={{ marginBottom: 12 }}>Light and dark are implemented. Additional high-contrast and accent themes are proposed.</p>
-          <div className="flex gap-2 wrap">
-            <button className={`btn ${store.theme === 'light' ? 'btn-primary' : ''}`} onClick={() => store.setTheme('light')}>
-              <Sun size={14} /> Light
+          <p className="card-sub" style={{ marginBottom: 12 }}>Three finishes: soft light, deep dark, and royal blue. The royal finish is the brand default.</p>
+          <div className="theme-picker">
+            <button className={`theme-swatch theme-light ${store.theme === 'light' ? 'active' : ''}`} onClick={() => store.setTheme('light')}>
+              <span className="theme-swatch-preview" />
+              <span><Sun size={13} /> Light</span>
             </button>
-            <button className={`btn ${store.theme === 'dark' ? 'btn-primary' : ''}`} onClick={() => store.setTheme('dark')}>
-              <Moon size={14} /> Dark
+            <button className={`theme-swatch theme-dark ${store.theme === 'dark' ? 'active' : ''}`} onClick={() => store.setTheme('dark')}>
+              <span className="theme-swatch-preview" />
+              <span><Moon size={13} /> Dark</span>
+            </button>
+            <button className={`theme-swatch theme-royal ${store.theme === 'royal' ? 'active' : ''}`} onClick={() => store.setTheme('royal')}>
+              <span className="theme-swatch-preview" />
+              <span><Crown size={13} /> Royal</span>
             </button>
           </div>
           <div className="divider" />
           <div className="flex-top gap-2">
-            <Sparkles size={15} style={{ color: 'var(--accent)', marginTop: 1 }} />
+            <Palette size={15} style={{ color: 'var(--accent)', marginTop: 1 }} />
             <div className="muted" style={{ fontSize: 10.5, lineHeight: 1.6 }}>
-              Design direction is Linear-inspired but uses original Vardhaman branding. The full header includes search, scan, new, theme, notifications and the user menu.
+              Apple-clean spacing and type, Google-style clarity, original Vardhaman royal-blue branding. Hover, focus and print states are all designed.
             </div>
           </div>
         </div>
@@ -136,22 +149,84 @@ export default function Settings() {
           </div>
         </div>
 
-        <div className="card card-pad">
+        <div className="card card-pad settings-print" style={{ gridColumn: '1 / -1' }}>
           <div className="flex" style={{ justifyContent: 'space-between' }}>
-            <div className="section-title">Labels &amp; printing</div>
-            <Printer size={16} style={{ color: 'var(--muted)' }} />
+            <div>
+              <div className="section-title">Receipt header, footer &amp; printer</div>
+              <p className="card-sub">This text is printed on every 58 mm / 80 mm bill and on QR labels.</p>
+            </div>
+            <ReceiptText size={16} style={{ color: 'var(--muted)' }} />
           </div>
-          <dl className="kv mt-2">
-            <dt>Printer model</dt><dd>Not selected</dd>
-            <dt>Connection</dt><dd>USB / network / Bluetooth — open</dd>
-            <dt>Label size</dt><dd>2" or 3" (exact dimensions open)</dd>
-            <dt>Symbology</dt><dd>QR (barcode option)</dd>
-            <dt>Template</dt><dd>Owner artwork pending</dd>
-            <dt>Sellable rule</dt><dd>After printed confirmation (demo)</dd>
-          </dl>
+
+          <div className="mt-2"><PrinterBar /></div>
+
+          <div className="form-grid mt-3">
+            <div className="field">
+              <label htmlFor="print-name">Header name</label>
+              <input id="print-name" className="input" value={store.print.businessName} onChange={(event) => store.updatePrintProfile({ businessName: event.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="print-tagline">Tagline</label>
+              <input id="print-tagline" className="input" value={store.print.tagline} onChange={(event) => store.updatePrintProfile({ tagline: event.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="print-phone">Phone</label>
+              <input id="print-phone" className="input" value={store.print.phone} onChange={(event) => store.updatePrintProfile({ phone: event.target.value })} />
+            </div>
+            <div className="field field-full">
+              <label htmlFor="print-address">Address</label>
+              <input id="print-address" className="input" value={store.print.address} onChange={(event) => store.updatePrintProfile({ address: event.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="print-email">Email</label>
+              <input id="print-email" className="input" value={store.print.email} onChange={(event) => store.updatePrintProfile({ email: event.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="print-gstin">GSTIN</label>
+              <input id="print-gstin" className="input" value={store.print.gstin} onChange={(event) => store.updatePrintProfile({ gstin: event.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="print-paper">Bill paper</label>
+              <select id="print-paper" className="select" value={store.print.paper} onChange={(event) => store.updatePrintProfile({ paper: event.target.value as PaperWidth })}>
+                <option value="58mm">58 mm · 2 inch</option>
+                <option value="80mm">80 mm · 3 inch</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="print-label">Label roll</label>
+              <select id="print-label" className="select" value={store.print.labelSize} onChange={(event) => store.updatePrintProfile({ labelSize: event.target.value as LabelSize })}>
+                <option value="50x25">50 × 25 mm</option>
+                <option value="50x50">50 × 50 mm</option>
+              </select>
+            </div>
+            <div className="field">
+              <label htmlFor="print-service">BLE service UUID</label>
+              <input id="print-service" className="input mono" placeholder="Auto-detect if empty" value={store.print.serviceUuid} onChange={(event) => store.updatePrintProfile({ serviceUuid: event.target.value })} />
+            </div>
+            <div className="field">
+              <label htmlFor="print-characteristic">BLE characteristic UUID</label>
+              <input id="print-characteristic" className="input mono" placeholder="Auto-detect if empty" value={store.print.characteristicUuid} onChange={(event) => store.updatePrintProfile({ characteristicUuid: event.target.value })} />
+            </div>
+            <div className="field field-full">
+              <label htmlFor="print-portal">Public app URL for QR labels</label>
+              <input id="print-portal" className="input mono" placeholder="https://your-app.example.com — leave empty to use this browser" value={store.print.portalBase} onChange={(event) => store.updatePrintProfile({ portalBase: event.target.value })} />
+              <span className="field-hint">Service QR labels open the customer portal. Set the deployed HTTPS address so a phone camera can reach it.</span>
+            </div>
+            <div className="field field-full">
+              <label htmlFor="print-footer">Footer line</label>
+              <input id="print-footer" className="input" value={store.print.footer} onChange={(event) => store.updatePrintProfile({ footer: event.target.value })} />
+            </div>
+            <div className="field field-full">
+              <label htmlFor="print-terms">Default terms</label>
+              <textarea id="print-terms" className="textarea" rows={2} value={store.print.terms} onChange={(event) => store.updatePrintProfile({ terms: event.target.value })} />
+            </div>
+          </div>
+
           <div className="flex gap-2 wrap mt-2">
+            <Link className="btn btn-sm" to="/app/billing"><ReceiptText size={13} /> Preview a bill</Link>
             <Link className="btn btn-sm" to="/app/labels">Open labels</Link>
-            <button className="btn btn-sm" onClick={() => store.notify('Printer setup is not connected. Select a real printer model first.', 'info')}>Configure printer</button>
+            <span className="chip chip-success"><Bluetooth size={11} /> ESC/POS over BLE</span>
+            <span className="chip chip-accent"><Printer size={11} /> 58 / 80 mm</span>
           </div>
         </div>
 

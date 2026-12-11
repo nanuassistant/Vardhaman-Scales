@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { initials } from '../lib/format';
 
@@ -202,7 +203,7 @@ export function Modal({
   wide?: boolean;
 }) {
   if (!open) return null;
-  return (
+  return createPortal(
     <>
       <div className="overlay" onClick={onClose} />
       <div className={`modal ${wide ? 'modal-wide' : ''}`} role="dialog" aria-modal="true">
@@ -220,7 +221,8 @@ export function Modal({
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-foot">{footer}</div>}
       </div>
-    </>
+    </>,
+    document.body,
   );
 }
 
@@ -238,7 +240,7 @@ export function Drawer({
   children: ReactNode;
 }) {
   if (!open) return null;
-  return (
+  return createPortal(
     <>
       <div className="overlay" onClick={onClose} />
       <aside className="drawer" role="dialog" aria-modal="true">
@@ -255,7 +257,8 @@ export function Drawer({
         </div>
         <div className="drawer-body">{children}</div>
       </aside>
-    </>
+    </>,
+    document.body,
   );
 }
 
